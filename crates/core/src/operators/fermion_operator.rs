@@ -55,6 +55,26 @@ pub struct FermionOperator {
 crate::impl_operator_macro!(FermionOperator);
 
 impl FermionOperator {
+    #[inline]
+    pub fn coeffs(&self) -> &[Complex64] {
+        &self.coeffs
+    }
+
+    #[inline]
+    pub fn actions(&self) -> &[bool] {
+        &self.actions
+    }
+
+    #[inline]
+    pub fn modes(&self) -> &[u32] {
+        &self.modes
+    }
+
+    #[inline]
+    pub fn boundaries(&self) -> &[usize] {
+        &self.boundaries
+    }
+
     pub fn simplify(&self, atol: f64) -> Self {
         let mut terms = HashMap::new();
         for term in self.iter() {

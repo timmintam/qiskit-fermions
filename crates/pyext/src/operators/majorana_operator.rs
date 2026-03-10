@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 use num_complex::Complex64;
+use numpy::{PyArray1, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyType;
@@ -349,6 +350,49 @@ impl PyMajoranaOperator {
                 boundaries,
             },
         }
+    }
+
+    #[getter]
+    fn get_coeffs(slf_: Bound<Self>) -> Bound<PyArray1<Complex64>> {
+        let borrowed = slf_.borrow();
+        let coeffs = borrowed.inner.coeffs();
+        let arr = ::ndarray::aview1(coeffs);
+        // SAFETY: in order to call this function, the lifetime of `self` must be managed by Python.
+        // We tie the lifetime of the array to `slf_`, and there are no public ways to modify the
+        // `Box<[u32]>` allocation (including dropping or reallocating it) other than the entire
+        // object getting dropped, which Python will keep safe.
+        let out = unsafe { PyArray1::borrow_from_array(&arr, slf_.into_any()) };
+        out.readwrite().make_nonwriteable();
+        out
+    }
+
+    #[getter]
+    fn get_modes(slf_: Bound<Self>) -> Bound<PyArray1<u32>> {
+        let borrowed = slf_.borrow();
+        let modes = borrowed.inner.modes();
+        let arr = ::ndarray::aview1(modes);
+        // SAFETY: in order to call this function, the lifetime of `self` must be managed by Python.
+        // We tie the lifetime of the array to `slf_`, and there are no public ways to modify the
+        // `Box<[u32]>` allocation (including dropping or reallocating it) other than the entire
+        // object getting dropped, which Python will keep safe.
+        let out = unsafe { PyArray1::borrow_from_array(&arr, slf_.into_any()) };
+        out.readwrite().make_nonwriteable();
+        out
+    }
+
+    #[gen_stub(skip)]
+    #[getter]
+    fn get_boundaries(slf_: Bound<Self>) -> Bound<PyArray1<usize>> {
+        let borrowed = slf_.borrow();
+        let boundaries = borrowed.inner.boundaries();
+        let arr = ::ndarray::aview1(boundaries);
+        // SAFETY: in order to call this function, the lifetime of `self` must be managed by Python.
+        // We tie the lifetime of the array to `slf_`, and there are no public ways to modify the
+        // `Box<[u32]>` allocation (including dropping or reallocating it) other than the entire
+        // object getting dropped, which Python will keep safe.
+        let out = unsafe { PyArray1::borrow_from_array(&arr, slf_.into_any()) };
+        out.readwrite().make_nonwriteable();
+        out
     }
 
     fn __richcmp__(&self, other: &Self, op: CompareOp, _py: Python<'_>) -> PyResult<bool> {
