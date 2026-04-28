@@ -109,6 +109,13 @@ impl FermionOperator {
         result
     }
 
+    pub fn sandwich_ordered(&self) -> Self {
+        let mut result = Self::zero();
+        self.iter()
+            .for_each(|term| result.__iadd__(&_sandwich_ordered_term(term)));
+        result
+    }
+
     pub fn is_hermitian(&self, atol: f64) -> bool {
         let mut diff = (self.__sub__(&self.adjoint())).normal_ordered();
         diff.ichop(atol);
@@ -164,6 +171,59 @@ impl FermionOperator {
             .collect();
         out.modes = new_modes?;
         Ok(out)
+    }
+}
+
+fn _sandwich_ordered_term(term_view: FermionOperatorTermView) -> FermionOperator {
+    // First apply normal ordering (descending creations, descending annihilations)
+    let normal_ordered = _normal_ordered_term(term_view);
+    
+    // Then reverse the order of creation operators in each term
+    let mut coeffs = vec![];
+    let mut actions = vec![];
+    let mut modes = vec![];
+    let mut boundaries = vec![0];
+    
+    for term in normal_ordered.iter() {
+        // Find the boundary between creation and annihilation operators
+        let mut split_idx = 0;
+        for (i, &action) in term.actions.iter().enumerate() {
+            if !action {
+                split_idx = i;
+                break;
+            }
+        }
+        if split_idx == 0 && !term.actions.is_empty() && term.actions[0] {
+            // All operators are creation operators
+            split_idx = term.actions.len();
+        }
+        
+        // Calculate parity from reversing creation operators
+        // Reversing n elements requires n*(n-1)/2 swaps
+        let num_creations = split_idx;
+        let num_swaps = num_creations * (num_creations - 1) / 2;
+        let parity = num_swaps % 2 != 0;
+        
+        let coeff = if parity { -term.coeff } else { term.coeff };
+        coeffs.push(coeff);
+        
+        // Reverse creation operators (ascending order)
+        actions.extend(term.actions[..split_idx].iter().rev());
+        modes.extend(term.modes[..split_idx].iter().rev());
+        
+        // Keep annihilation operators as is (already descending)
+        actions.extend_from_slice(&term.actions[split_idx..]);
+        modes.extend_from_slice(&term.modes[split_idx..]);
+        
+        boundaries.push(modes.len());
+    }
+    
+    FermionOperator {
+        coeffs,
+        actions,
+        modes,
+        boundaries,
+        groups: None,
     }
 }
 
