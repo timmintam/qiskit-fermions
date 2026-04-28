@@ -1037,4 +1037,203 @@ mod tests {
         let groups = op.split_out_groups();
         assert!(groups.is_none());
     }
+
+    #[test]
+    fn test_sandwich_ordered_already_ordered() {
+        // Test with already sandwich-ordered operator: +_0 +_1 -_1 -_0
+        let op = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![true, true, false, false],
+            modes: vec![0, 1, 1, 0],
+            boundaries: vec![0, 4],
+            groups: None,
+        };
+
+        let result = op.sandwich_ordered().simplify(1e-10);
+        let expected = op.clone();
+        
+        assert!(result.equiv(&expected, 1e-10));
+    }
+
+    #[test]
+    fn test_sandwich_ordered_simple() {
+        // Test with +_1 +_0: should become +_0 +_1 with sign change
+        let op = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![true, true],
+            modes: vec![1, 0],
+            boundaries: vec![0, 2],
+            groups: None,
+        };
+
+        let expected = FermionOperator {
+            coeffs: vec![Complex64::new(-1.0, 0.0)],
+            actions: vec![true, true],
+            modes: vec![0, 1],
+            boundaries: vec![0, 2],
+            groups: None,
+        };
+
+        assert_eq!(op.sandwich_ordered(), expected);
+    }
+
+    #[test]
+    fn test_sandwich_ordered_annihilations() {
+        // Test with -_0 -_1: should stay -_1 -_0 (descending)
+        let op = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![false, false],
+            modes: vec![0, 1],
+            boundaries: vec![0, 2],
+            groups: None,
+        };
+
+        let expected = FermionOperator {
+            coeffs: vec![Complex64::new(-1.0, 0.0)],
+            actions: vec![false, false],
+            modes: vec![1, 0],
+            boundaries: vec![0, 2],
+            groups: None,
+        };
+
+        assert_eq!(op.sandwich_ordered(), expected);
+    }
+
+    #[test]
+    fn test_sandwich_ordered_mixed() {
+        // Test with -_1 +_1 -_0 +_0: should become +_0 +_1 -_1 -_0
+        let op = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![false, true, false, true],
+            modes: vec![1, 1, 0, 0],
+            boundaries: vec![0, 4],
+            groups: None,
+        };
+
+        // After sandwich ordering and simplification, we expect:
+        // Identity + terms with creation/annihilation pairs
+        let result = op.sandwich_ordered().simplify(1e-10);
+        
+        let expected = FermionOperator {
+            coeffs: vec![
+                Complex64::new(1.0, 0.0),
+                Complex64::new(-1.0, 0.0),
+                Complex64::new(-1.0, 0.0),
+                Complex64::new(-1.0, 0.0),
+            ],
+            actions: vec![true, false, true, false, true, true, false, false],
+            modes: vec![0, 0, 1, 1, 0, 1, 1, 0],
+            boundaries: vec![0, 0, 2, 4, 8],
+            groups: None,
+        };
+
+        assert!(result.equiv(&expected, 1e-10));
+    }
+
+    #[test]
+    fn test_sandwich_ordered_three_creations() {
+        // Test with +_2 +_1 +_0: should become +_0 +_1 +_2
+        // Reversing 3 elements requires 3 swaps (odd), so sign change
+        let op = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![true, true, true],
+            modes: vec![2, 1, 0],
+            boundaries: vec![0, 3],
+            groups: None,
+        };
+
+        let expected = FermionOperator {
+            coeffs: vec![Complex64::new(-1.0, 0.0)],
+            actions: vec![true, true, true],
+            modes: vec![0, 1, 2],
+            boundaries: vec![0, 3],
+            groups: None,
+        };
+
+        assert_eq!(op.sandwich_ordered(), expected);
+    }
+
+    #[test]
+    fn test_sandwich_ordered_four_creations() {
+        // Test with +_3 +_2 +_1 +_0: should become +_0 +_1 +_2 +_3
+        // Reversing 4 elements requires 6 swaps (even), so no sign change
+        let op = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![true, true, true, true],
+            modes: vec![3, 2, 1, 0],
+            boundaries: vec![0, 4],
+            groups: None,
+        };
+
+        let expected = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![true, true, true, true],
+            modes: vec![0, 1, 2, 3],
+            boundaries: vec![0, 4],
+            groups: None,
+        };
+
+        assert_eq!(op.sandwich_ordered(), expected);
+    }
+
+    #[test]
+    fn test_sandwich_then_normal_equivalence() {
+        // Test that normal_ordered(op) is equivalent to normal_ordered(sandwich_ordered(op))
+        let op = FermionOperator {
+            coeffs: vec![Complex64::new(1.0, 0.0)],
+            actions: vec![false, true, false, true],
+            modes: vec![1, 1, 0, 0],
+            boundaries: vec![0, 4],
+            groups: None,
+        };
+
+        let op_a = op.normal_ordered();
+        let op_b = op.sandwich_ordered().normal_ordered();
+
+        assert!(op_a.equiv(&op_b, 1e-10));
+    }
+
+    #[test]
+    fn test_sandwich_then_normal_equivalence_complex() {
+        // More complex test with multiple terms
+        let op = FermionOperator {
+            coeffs: vec![
+                Complex64::new(1.0, 0.5),
+                Complex64::new(-0.5, 1.0),
+            ],
+            actions: vec![
+                false, true, true, false,
+                true, false, true, false,
+            ],
+            modes: vec![
+                2, 1, 0, 3,
+                3, 2, 1, 0,
+            ],
+            boundaries: vec![0, 4, 8],
+            groups: None,
+        };
+
+        let op_a = op.normal_ordered();
+        let op_b = op.sandwich_ordered().normal_ordered();
+
+        assert!(op_a.equiv(&op_b, 1e-10));
+    }
+
+    #[test]
+    fn test_sandwich_ordered_identity() {
+        // Test with identity operator
+        let op = FermionOperator::one();
+        let result = op.sandwich_ordered();
+        
+        assert_eq!(result, op);
+    }
+
+    #[test]
+    fn test_sandwich_ordered_zero() {
+        // Test with zero operator
+        let op = FermionOperator::zero();
+        let result = op.sandwich_ordered();
+        
+        assert_eq!(result, op);
+    }
 }
