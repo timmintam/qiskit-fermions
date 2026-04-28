@@ -785,6 +785,65 @@ pub unsafe extern "C" fn qf_ferm_op_normal_ordered(
 
 /// @ingroup qf_ferm_op
 ///
+/// @brief Returns an equivalent operator in sandwich ordering.
+///
+/// @param op A pointer to the fermionic operator to be sandwich-ordered.
+///
+/// @return A pointer to a new sandwich-ordered operator.
+///
+/// @rst
+///
+/// Sandwich ordering means that creation operators are in ascending order and annihilation
+/// operators are in descending order, with all creation operators appearing before all
+/// annihilation operators.
+///
+/// .. note::
+///    The returned operator is a new operator and must be freed using
+///    :c:func:`qf_ferm_op_free`. The original operator is not modified. The returned operator
+///    may contain duplicate terms. Use :c:func:`qf_ferm_op_simplify` to combine them. The
+///    number of terms may change.
+///
+/// Example
+/// -------
+///
+/// .. code-block:: c
+///     :linenos:
+///
+///     QfFermionOperator *op = qf_ferm_op_zero();
+///     bool actions[4] = {false, true, false, true};
+///     uint32_t modes[4] = {1, 1, 0, 0};
+///     QkComplex64 coeff = {1.0, 0.0};
+///     qf_ferm_op_add_term(op, 4, actions, modes, &coeff);
+///
+///     QfFermionOperator *sandwich_ordered = qf_ferm_op_sandwich_ordered(op);
+///
+///     uint64_t num_terms = 4;
+///     uint64_t num_actions = 8;
+///     bool actions_exp[8] = {true, false, true, false, true, true, false, false};
+///     uint32_t modes_exp[8] = {0, 0, 1, 1, 0, 1, 1, 0};
+///     QkComplex64 coeffs_exp[4] = {
+///         {1.0, 0.0}, {-1.0, 0.0}, {-1.0, 0.0}, {-1.0, 0.0}};
+///     uint32_t boundaries_exp[5] = {0, 0, 2, 4, 8};
+///     QfFermionOperator *expected =
+///         qf_ferm_op_new(num_terms, num_actions, coeffs_exp, actions_exp,
+///                        modes_exp, boundaries_exp);
+///
+///     assert(qf_ferm_op_equal(sandwich_ordered, expected));
+///
+/// @endrst
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qf_ferm_op_sandwich_ordered(
+    op: *const FermionOperator,
+) -> *mut FermionOperator {
+    // SAFETY: Per documentation, the pointers are non-null and aligned.
+    let op = unsafe { const_ptr_as_ref(op) };
+
+    let result = op.sandwich_ordered();
+    Box::into_raw(Box::new(result))
+}
+
+/// @ingroup qf_ferm_op
+///
 /// @brief Checks whether an operator is Hermitian.
 ///
 /// @param op A pointer to the fermionic operator to be checked.
