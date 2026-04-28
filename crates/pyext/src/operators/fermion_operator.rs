@@ -716,6 +716,30 @@ impl PyFermionOperator {
         }
     }
 
+    /// Returns an equivalent operator in sandwich ordering.
+    ///
+    /// Sandwich ordering means that creation operators are in ascending order and annihilation
+    /// operators are in descending order, with all creation operators appearing before all
+    /// annihilation operators.
+    ///
+    /// .. doctest::
+    ///
+    ///     >>> from qiskit_fermions.operators import FermionOperator
+    ///     >>> op = FermionOperator.from_dict({((False, 1), (True, 1), (False, 0), (True, 0)): 1})
+    ///     >>> print(op.sandwich_ordered().simplify())
+    ///       1.000000e0 +0.000000e0j * ()
+    ///      -1.000000e0 +0.000000e0j * (+_0 -_0)
+    ///      -1.000000e0 +0.000000e0j * (+_1 -_1)
+    ///      -1.000000e0 +0.000000e0j * (+_0 +_1 -_1 -_0)
+    ///
+    /// Returns:
+    ///     An equivalent but sandwich-ordered operator.
+    fn sandwich_ordered(&self) -> Self {
+        Self {
+            inner: self.inner.sandwich_ordered(),
+        }
+    }
+
     /// Returns whether this operator is Hermitian.
     ///
     /// .. note::
